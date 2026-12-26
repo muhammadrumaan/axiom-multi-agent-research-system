@@ -18,6 +18,7 @@ terminal.
 ![Axiom Research UI](assets/img.png)
 ![Axiom Research UI](assets/img_1.png)
 ![Axiom Research UI](assets/img_2.png)
+![Axiom Research UI](assets/img_3.png)
 
 *Axiom Research — Multi-Agent Research Dashboard*
 
