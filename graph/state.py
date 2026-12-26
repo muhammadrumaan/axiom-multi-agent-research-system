@@ -30,3 +30,6 @@ class ResearchState(TypedDict):
 
     # Error details, if any
     error: Optional[str]
+
+    # Token usage details
+    token_usage: Dict

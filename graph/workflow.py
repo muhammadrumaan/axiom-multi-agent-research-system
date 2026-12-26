@@ -1,6 +1,7 @@
 import json
 
 from langgraph.graph import StateGraph, START, END
+from token_tracing import TokenUsageTracker, update_token_usage
 
 from graph.state import ResearchState
 
@@ -111,6 +112,7 @@ def reader_node(state: ResearchState) -> dict:
 
     print("\n--- Reader Node ---\n")
     reader_agent = build_reader_agent()
+    tracker = TokenUsageTracker()
 
     reader_agent_context = "\n\n".join(
         f"Title: {page['title']}\n"
@@ -133,8 +135,9 @@ def reader_node(state: ResearchState) -> dict:
                     "Do not introduce unsupported information.\n\n"
                     f"{reader_agent_context}"
                 )
-            }]
-        })
+            }],
+
+        }, config={"callbacks": [tracker]})
 
         research_notes = reader_agent_result["messages"][-1].content
 
@@ -144,12 +147,22 @@ def reader_node(state: ResearchState) -> dict:
 
         return {
             "research_notes": research_notes,
+            "token_usage": update_token_usage(
+                state.get("token_usage", {}),
+                "reader_agent",
+                tracker.get_usage()
+            ),
             "status": "running",
             "error": None
         }
 
     except Exception as exc:
         return {
+            "token_usage": update_token_usage(
+                state.get("token_usage", {}),
+                "reader_agent",
+                tracker.get_usage()
+            ),
             "status": "failed",
             "error": f"Reader failed: {exc}"
         }
@@ -159,12 +172,13 @@ def reader_node(state: ResearchState) -> dict:
 def writer_node(state: ResearchState) -> dict:
 
     print("\n--- Writer Node ---\n")
+    tracker = TokenUsageTracker()
     try:
         report = writer_chain.invoke({
             "query": state["query"],
             "research_notes": state["research_notes"],
             "feedback": state.get("feedback", "")
-        })
+        }, config={"callbacks": [tracker]})
 
         if not isinstance(report, str) or not report.strip():
             raise ValueError("Writer returned an empty report.")
@@ -174,12 +188,22 @@ def writer_node(state: ResearchState) -> dict:
         return {
             "report": report,
             "iteration": state.get("iteration", 0) + 1,
+            "token_usage": update_token_usage(
+                state.get("token_usage", {}),
+                "writer_agent",
+                tracker.get_usage()
+            ),
             "status": "running",
             "error": None
         }
 
     except Exception as exc:
         return {
+            "token_usage": update_token_usage(
+                state.get("token_usage", {}),
+                "writer_agent",
+                tracker.get_usage()
+            ),
             "status": "failed",
             "error": f"Writer failed: {exc}"
         }
@@ -189,24 +213,43 @@ def writer_node(state: ResearchState) -> dict:
 def critic_node(state: ResearchState) -> dict:
 
     print("\n--- Critic Node ---\n")
+    tracker = TokenUsageTracker()
     try:
         feedback = critic_chain.invoke({
             "research_report": state["report"]
-        })
+        }, config={"callbacks": [tracker]})
 
         if not isinstance(feedback, str) or not feedback.strip():
             raise ValueError("Critic returned empty feedback.")
 
         print("Critic evaluation completed.")
 
+        # Mark workflow as completed after the final iteration
+        status = (
+            "completed"
+            if state.get("iteration", 0) >= MAX_ITERATIONS
+            else "running"
+        )
+
+
         return {
             "feedback": feedback,
-            "status": "running",
+            "token_usage": update_token_usage(
+                state.get("token_usage", {}),
+                "critic_agent",
+                tracker.get_usage()
+            ),
+            "status": status,
             "error": None
         }
 
     except Exception as exc:
         return {
+            "token_usage": update_token_usage(
+                state.get("token_usage", {}),
+                "critic_agent",
+                tracker.get_usage()
+            ),
             "status": "completed_with_warnings",
             "error": f"Critic failed: {exc}"
         }

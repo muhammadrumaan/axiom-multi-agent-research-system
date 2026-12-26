@@ -5,6 +5,7 @@ from datetime import datetime
 import streamlit as st
 
 from pipeline import run_research_pipeline
+from pathlib import Path
 
 
 # ============================================================
@@ -323,23 +324,25 @@ st.markdown(
 # HEADER
 # ============================================================
 
-st.markdown(
-    """
-    <div class="topbar">
-        <div class="brand">
-            <div class="brand-icon">✦</div>
-            <div>
-                <div class="brand-name">AXIOM</div>
-                <div class="brand-subtitle">RESEARCH INTELLIGENCE</div>
-            </div>
-        </div>
-        <div class="workspace-label">
+logo_path = Path(__file__).parent / "assets" / "axiom-logo.png"
+
+col1, col2 = st.columns([1, 2])
+
+with col1:
+    st.image(str(logo_path), width=260)
+
+with col2:
+    st.markdown(
+        """
+        <div style="text-align: right; padding-top: 15px;
+                    color: #64748B; font-size: 0.85rem;">
             Multi-Agent Research Workspace
         </div>
-    </div>
-    """,
-    unsafe_allow_html=True,
-)
+        """,
+        unsafe_allow_html=True,
+    )
+
+st.divider()
 
 
 # ============================================================
@@ -445,6 +448,11 @@ if result:
     status = result.get("status", "unknown")
     error = result.get("error")
 
+    token_usage = result.get("token_usage") or {}
+
+    token_totals = token_usage.get("totals", {})
+    token_components = token_usage.get("components", {})
+
     timestamp = st.session_state.get(
         "research_timestamp", "Recently generated"
     )
@@ -501,6 +509,91 @@ if result:
     if error:
         with st.expander("View execution details"):
             st.write(error)
+
+
+    # --------------------------------------------------------
+    # TOKEN USAGE
+    # --------------------------------------------------------
+
+    st.markdown(
+        '<div class="section-title">Token usage & AI consumption</div>',
+        unsafe_allow_html=True,
+    )
+
+    st.markdown(
+        '<div class="section-caption">'
+        'LLM consumption across the research workflow.'
+        '</div>',
+        unsafe_allow_html=True,
+    )
+
+    if token_totals:
+
+        total_input = token_totals.get("input_tokens", 0)
+        total_output = token_totals.get("output_tokens", 0)
+        total_tokens = token_totals.get("total_tokens", 0)
+        total_calls = token_totals.get("llm_calls", 0)
+
+        # Overall token metrics
+        token_col1, token_col2, token_col3, token_col4 = st.columns(4)
+
+        with token_col1:
+            st.metric(
+                "Input tokens",
+                f"{total_input:,}"
+            )
+
+        with token_col2:
+            st.metric(
+                "Output tokens",
+                f"{total_output:,}"
+            )
+
+        with token_col3:
+            st.metric(
+                "Total tokens",
+                f"{total_tokens:,}"
+            )
+
+        with token_col4:
+            st.metric(
+                "LLM calls",
+                f"{total_calls:,}"
+            )
+
+        st.markdown("#### Component breakdown")
+
+        if token_components:
+
+            component_rows = []
+
+            for component, usage in token_components.items():
+
+                component_rows.append({
+                    "Component": component.title(),
+                    "Input tokens": usage.get("input_tokens", 0),
+                    "Output tokens": usage.get("output_tokens", 0),
+                    "Total tokens": usage.get("total_tokens", 0),
+                    "LLM calls": usage.get("llm_calls", 0),
+                })
+
+            st.dataframe(
+                component_rows,
+                use_container_width=True,
+                hide_index=True,
+            )
+
+        if total_calls > 0 and total_tokens == 0:
+            st.info(
+                "LLM calls were recorded, but token usage metadata "
+                "was not returned by the model provider."
+            )
+
+    else:
+        st.info(
+            "Token usage information is not available for this run."
+        )
+
 
     # --------------------------------------------------------
     # RESEARCH QUESTION
@@ -650,36 +743,33 @@ if result:
 # EMPTY STATE
 # ============================================================
 
+# ============================================================
+# EMPTY STATE
+# ============================================================
+
 else:
+
+    st.markdown("---")
 
     st.markdown(
         """
-        <div style="
-            text-align:center;
-            margin-top:3.5rem;
-            padding:2rem;
-            color:#64748B;
-        ">
-            <div style="
-                font-size:2rem;
-                color:#2563EB;
-                margin-bottom:0.8rem;
-            ">✦</div>
-
-            <div style="
-                color:#1E3A5F;
-                font-size:1.05rem;
-                font-weight:700;
-                margin-bottom:0.4rem;
-            ">
-                Your research workspace is ready
-            </div>
-
-            <div style="font-size:0.88rem;">
-                Enter a question above to begin your research.
-            </div>
+        <div style="text-align: center; padding: 2rem 1rem;">
+            <span style="font-size: 2rem; color: #2563EB;">✦</span>
         </div>
         """,
+        unsafe_allow_html=True,
+    )
+
+    st.markdown(
+        "<h3 style='text-align: center; color: #1E3A5F;'>"
+        "Your research workspace is ready</h3>",
+        unsafe_allow_html=True,
+    )
+
+    st.markdown(
+        "<p style='text-align: center; color: #64748B;'>"
+        "Enter a question above to begin your research."
+        "</p>",
         unsafe_allow_html=True,
     )
 
