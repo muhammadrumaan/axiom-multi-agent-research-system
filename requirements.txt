@@ -1,0 +1,26 @@
+# LangChain & Agent Orchestration
+langchain>=1.0,<2.0
+langchain-core>=1.0,<2.0
+langgraph>=1.0,<2.0
+
+# LLM - OpenRouter (OpenAI-compatible API)
+langchain-openai
+langchain_openrouter
+
+# Tavily - Native Python SDK
+tavily-python
+
+# Web Scraping
+beautifulsoup4
+requests
+lxml
+
+# Environment & Configuration
+python-dotenv
+
+# API / Backend
+uvicorn
+
+# UI
+streamlit
+
